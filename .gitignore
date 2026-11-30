@@ -1,0 +1,26 @@
+# PlatformIO build files
+.pio/
+
+# Local editor settings
+.vscode/
+.settings/
+
+# Build output directories
+Debug/
+Release/
+
+# Compiled files
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+*.d
+
+# Proteus backup and workspace files
+*.pdsbak
+*.workspace
+
+# OS temporary files
+Thumbs.db
+.DS_Store
