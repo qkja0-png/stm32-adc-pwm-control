@@ -144,8 +144,11 @@ int main(void)
   /* USER CODE BEGIN 2 */
   if (HAL_ADCEx_Calibration_Start(&hadc1) != HAL_OK) Error_Handler();   /* ADC1->CR2.CAL */
   if (HAL_ADC_Start_DMA(&hadc1, (uint32_t *)adc_buf, BUF_LEN) != HAL_OK) Error_Handler();
-  if (HAL_TIM_Base_Start(&htim3) != HAL_OK) Error_Handler();            /* 인터럽트 없이 TRGO 만 사용 (TIM3->CR1.CEN = 1) */
-  /* TIM1 CH1 PWM 출력 시작: PA8 */
+  __HAL_TIM_CLEAR_FLAG(&htim3, TIM_FLAG_UPDATE);
+if (HAL_TIM_Base_Start_IT(&htim3) != HAL_OK)
+{
+    Error_Handler();
+}
 if (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1) != HAL_OK)
 {
     Error_Handler();
@@ -496,12 +499,22 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
 
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(ADC_TICK_GPIO_Port, ADC_TICK_Pin, GPIO_PIN_RESET);
+
   /*Configure GPIO pin : LD2_Pin */
   GPIO_InitStruct.Pin = LD2_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(LD2_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : ADC_TICK_Pin */
+  GPIO_InitStruct.Pin = ADC_TICK_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(ADC_TICK_GPIO_Port, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
@@ -520,6 +533,13 @@ void HAL_ADC_ConvHalfCpltCallback(ADC_HandleTypeDef *hadc)   /* 앞 절반이 �
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)       /* 뒤 절반이 채워짐 (DMA 는 앞 절반으로 되돌아감) */
 {
     if (hadc->Instance == ADC1) { process_half(&adc_buf[BUF_LEN / 2]); full_events++; }
+}
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+    if (htim->Instance == TIM3)
+    {
+        HAL_GPIO_TogglePin(ADC_TICK_GPIO_Port, ADC_TICK_Pin);
+    }
 }
 /* USER CODE END 4 */
 
