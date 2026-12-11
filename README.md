@@ -15,13 +15,14 @@
 | 항목 | 설정 |
 |---|---|
 | 실보드 대상 | NUCLEO-F103RB / STM32F103RBT6 |
+| 시뮬레이션 대상 | Proteus / STM32F103C8 |
 | 개발 도구 | VS Code + PlatformIO, STM32CubeMX |
 | 프레임워크 | STM32Cube HAL |
 | 시스템 클럭 | HSI / 2 × PLL 16 = 64 MHz |
 | ADC1 | PA0·PA1, 12비트, 2채널 스캔 |
-| ADC 트리거 | TIM3 TRGO, 채널당 1 kHz |
+| ADC 트리거 | TIM3 TRGO, PSC=63, ARR=999, 채널당 1 kHz |
 | DMA | DMA1 Channel 1, Circular, Half Word |
-| PWM | TIM1 CH1 / PA8, 목표 20 kHz |
+| PWM | TIM1 CH1 / PA8, PSC=0, ARR=3199, 목표 20 kHz |
 | 상태 LED | PA5 / LD2 |
 | UART | USART2, PA2 TX / PA3 RX, 115200 bps, 8N1 |
 | 추가 선택 장치 | DMA, GPIO |
@@ -57,34 +58,41 @@ UART 표시의 PWM 값은 소프트웨어가 설정한 듀티이며,
 평균값이 갱신되는 간격은 약 32 ms이다.
 위 주파수는 설정된 명목 클럭 기준 계산값이며 실측값이 아니다.
 
-## 5. 구현 및 검증 상태
+## 5. 구현 및 검증 결과
 
-- ADC·DMA 원본 예제 빌드: 성공
-- TIM1 PWM 시작 코드 추가 후 빌드: 성공
-- ADC 연동 PWM·LED 및 UART 표시 변경 후 빌드: 성공
-- UART 100 ms 간격 출력 수정: 적용 여부 및 빌드 재확인 필요
-- 실보드 업로드 및 동작 검증: 미실시
-- AD2 파형 측정: 미실시
-- STM32F103C8 대상 Proteus 검증: 미실시
-
-빌드 성공은 실제 하드웨어 동작 성공을 의미하지 않는다.
-측정 결과는 시험 후 추가한다.
+| 검증 항목 | 결과 |
+|---|---|
+| 실보드 입력 변경 | AD2 Wavegen으로 PA0 입력을 1 V에서 2 V로 올렸을 때 UART 설정 듀티가 약 32.7%에서 62.8%로 바뀌고 LD2가 켜졌다. |
+| UART 상태 출력 | 실보드의 USB 가상 COM 포트에서 ADC 평균값, PWM 설정 듀티, LED 상태 출력이 약 1초 간격으로 갱신되는 것을 확인했다. |
+| 실보드 PWM | AD2로 PA8을 측정했다. 주기는 약 50 µs(20 kHz), 2 V 입력에서 HIGH 듀티는 약 62.0%였다. |
+| 실보드 ADC 트리거 | TIM3 업데이트마다 PB0를 토글했다. PB0의 인접한 상승·하강 에지 간격은 995.3 µs였다. |
+| Proteus PWM | 주기는 약 50 µs였다. UART 설정 듀티가 25.0%일 때 스코프로 읽은 HIGH 듀티는 약 75%였다. 반전 원인은 확인하지 못했다. |
 
 ### 개발 중 오류 및 해결
 
-- 증상: UART 코드 교체 후 여러 함수에서 컴파일 오류 발생
-- 원인: 반복문 또는 main 함수 종료 중괄호 누락
-- 조치: 닫는 중괄호 복구
-- 확인: 수정 후 빌드 성공
-- 구분: 컴파일 오류 해결 사례이며 AD2 측정 사례가 아님
+- 증상: 사용자 코드를 수정한 뒤 여러 함수에서 컴파일 오류 발생
+- 원인: 닫는 중괄호 누락
+- 조치: 코드 블록을 올바르게 닫은 후 다시 빌드
+- 확인: 빌드 성공
 
 ## 6. 빌드 및 시연
 
-PlatformIO의 `nucleo_f103rb` 환경에서 Build를 실행한다.
+### 실보드
 
-실보드 시험 절차와 Proteus 실행 방법은 검증 후 추가한다.
+1. PlatformIO의 `nucleo_f103rb` 환경에서 Build와 Upload를 실행한다.
+2. USART2 상태 출력은 ST-LINK 가상 COM 포트를 선택해 115200 bps, 8N1로 확인한다.
+3. AD2 Wavegen W1을 PA0에 연결하고 보드와 AD2의 GND를 공통 연결한다. 입력을 1 V에서 2 V로 바꿔 UART 출력과 LD2 상태를 확인한다.
+4. AD2 스코프로 PA8의 PWM 파형과 PB0의 TIM3 업데이트 간격을 각각 측정한다.
 
-YouTube 시연 링크: 촬영 후 추가
+### Proteus
+
+1. PlatformIO의 `proteus_f103c8` 환경에서 Build를 실행한다.
+2. `STM32F103R_ArduinoPinmap.pdsprj`를 열고 STM32F103C8의 Program File에 `.pio/build/proteus_f103c8/firmware.elf`를 지정한다.
+3. 시뮬레이션을 실행하고 RV1을 조절하며 가상 터미널 출력과 스코프 채널 A의 PWM 파형을 확인한다.
+
+[STM32 실물 보드 및 Proteus 시연 영상](https://youtu.be/ssfC0ijlZOQ)
+
+공개 방식: 일부 공개
 
 ## 7. 기반 예제 및 참고
 
